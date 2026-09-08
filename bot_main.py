@@ -22,6 +22,13 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
+# 🔐 讀取你的 Telegram 專屬 User ID（白名單防護）
+# 如果未設定，預設為 0（會擋下所有人的訊息，確保安全）
+try:
+    ALLOWED_USER_ID = int(os.getenv("ALLOWED_USER_ID", "0"))
+except ValueError:
+    ALLOWED_USER_ID = 0
+
 # 設定日誌
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -102,10 +109,23 @@ def fetch_web_page_content(url: str) -> str:
         return "[網頁受防火牆防護或連線逾時，將自動轉為標題與常識智慧摘要模式。]"
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    # 檢查是否為主人
+    if ALLOWED_USER_ID != 0 and user_id != ALLOWED_USER_ID:
+        await update.message.reply_text("⛔ 這裡只有主人 Vincent 能使用喔！")
+        return
+        
     chat_id = update.effective_chat.id
     await update.message.reply_text(f"🤖 雲端大腦快取黑盒子升級版：支援極速回應與防護爬蟲！\n（你的 Chat ID: `{chat_id}`）", parse_mode="Markdown")
 
 async def handle_inbox(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    
+    # 🔐 【安全防護】白名單檢查：若不是設定的 User ID，直接拒絕回應
+    if ALLOWED_USER_ID != 0 and user_id != ALLOWED_USER_ID:
+        await update.message.reply_text("⛔ 這裡只有主人 Vincent 能使用喔！")
+        return
+
     user_message = update.message.text
     chat_id = update.effective_chat.id
     if not user_message:
